@@ -1,0 +1,43 @@
+services:
+  nginx:
+    image: nginx:alpine          # Вместо build
+    container_name: nginx-server
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./www:/var/www/html:ro
+      - ./certbot/conf:/etc/letsencrypt
+      - ./certbot/www:/var/www/certbot
+    depends_on:
+      - xray
+    restart: unless-stopped
+    networks:
+      - internal
+
+  xray:
+    image: teddysun/xray:latest
+    container_name: xray-ws
+    volumes:
+      - ./xray/config.json:/etc/xray/config.json:ro
+    expose:
+      - "10000"
+    restart: unless-stopped
+    networks:
+      - internal
+
+  certbot:
+    image: certbot/certbot:latest
+    container_name: certbot
+    volumes:
+      - ./certbot/conf:/etc/letsencrypt
+      - ./certbot/www:/var/www/certbot
+    entrypoint: "/bin/sh -c 'trap exit TERM; while :; do certbot renew; sleep 12h & wait $${!}; done;'"
+    networks:
+      - internal
+
+networks:
+  internal:
+    driver: bridge
